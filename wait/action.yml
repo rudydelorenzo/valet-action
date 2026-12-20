@@ -1,0 +1,28 @@
+name: Valet Wait for Deploy
+description: Poll a Valet deploy status URL until the deploy succeeds or fails
+author: rudydelorenzo
+branding:
+  icon: hourglass
+  color: purple
+inputs:
+  status-url:
+    description: The status URL from a previous trigger (valet-action/trigger outputs it)
+    required: true
+  timeout-seconds:
+    description: How long to wait for the deploy to succeed before failing
+    required: false
+    default: '300'
+  poll-interval:
+    description: Seconds to wait between status polls
+    required: false
+    default: '5'
+runs:
+  using: composite
+  steps:
+    - name: Wait for deploy
+      shell: bash
+      env:
+        STATUS_URL: ${{ inputs.status-url }}
+        TIMEOUT_SECONDS: ${{ inputs.timeout-seconds }}
+        POLL_INTERVAL: ${{ inputs.poll-interval }}
+      run: bash "$GITHUB_ACTION_PATH/scripts/wait.sh"

@@ -1,0 +1,44 @@
+name: Valet Deploy
+description: Trigger a Valet deploy hook and wait until the deploy succeeds or fails
+author: rudydelorenzo
+branding:
+  icon: rocket
+  color: purple
+inputs:
+  deploy-url:
+    description: >-
+      The full webhook URL including the token, e.g.
+      https://valet.example.com/api/deploy/<token>. Store it as a secret.
+    required: true
+  timeout-seconds:
+    description: How long to wait for the deploy to succeed before failing
+    required: false
+    default: '300'
+  poll-interval:
+    description: Seconds to wait between status polls
+    required: false
+    default: '5'
+outputs:
+  event-id:
+    description: The deploy event id (evt_…)
+    value: ${{ steps.trigger.outputs.event-id }}
+  status-url:
+    description: The URL that reports deploy status
+    value: ${{ steps.trigger.outputs.status-url }}
+runs:
+  using: composite
+  steps:
+    - name: Trigger deploy
+      id: trigger
+      shell: bash
+      env:
+        DEPLOY_URL: ${{ inputs.deploy-url }}
+      run: bash "$GITHUB_ACTION_PATH/scripts/trigger.sh"
+
+    - name: Wait for deploy
+      shell: bash
+      env:
+        STATUS_URL: ${{ steps.trigger.outputs.status-url }}
+        TIMEOUT_SECONDS: ${{ inputs.timeout-seconds }}
+        POLL_INTERVAL: ${{ inputs.poll-interval }}
+      run: bash "$GITHUB_ACTION_PATH/scripts/wait.sh"

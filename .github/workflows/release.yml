@@ -1,0 +1,54 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version to release (e.g. 1.2.0 — creates the v1.2.0 tag and release)
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  test:
+    uses: ./.github/workflows/ci.yml
+
+  release:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Resolve version
+        id: version
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+            TAG="v${{ inputs.version }}"
+          else
+            TAG="${GITHUB_REF_NAME}"
+            # The v1/v2 major tags are force-moved by this workflow — only full versions release.
+            case "$TAG" in v[0-9]*.[0-9]*.[0-9]*) ;; *) echo "Ignoring non-release tag $TAG"; echo "tag=" >> "$GITHUB_OUTPUT"; exit 0 ;; esac
+          fi
+          case "$TAG" in v[0-9]*.[0-9]*.[0-9]*) ;; *) echo "::error::invalid version tag $TAG"; exit 1 ;; esac
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "major=${TAG%%.*}" >> "$GITHUB_OUTPUT"
+
+      # The Releases API creates the tag when it does not exist (dispatch path).
+      - name: Create release
+        if: ${{ steps.version.outputs.tag != '' }}
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.version.outputs.tag }}
+          generate_release_notes: true
+
+      - name: Move major tag
+        if: ${{ steps.version.outputs.tag != '' }}
+        run: |
+          git fetch --tags --force
+          git tag -f "${{ steps.version.outputs.major }}" "${{ steps.version.outputs.tag }}"
+          git push -f origin "${{ steps.version.outputs.major }}"

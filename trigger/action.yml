@@ -1,0 +1,28 @@
+name: Valet Trigger Deploy
+description: Trigger a Valet deploy hook without waiting for it to finish
+author: rudydelorenzo
+branding:
+  icon: zap
+  color: purple
+inputs:
+  deploy-url:
+    description: >-
+      The full webhook URL including the token, e.g.
+      https://valet.example.com/api/deploy/<token>. Store it as a secret.
+    required: true
+outputs:
+  event-id:
+    description: The deploy event id (evt_…)
+    value: ${{ steps.trigger.outputs.event-id }}
+  status-url:
+    description: The URL that reports deploy status (pass it to valet-action/wait)
+    value: ${{ steps.trigger.outputs.status-url }}
+runs:
+  using: composite
+  steps:
+    - name: Trigger deploy
+      id: trigger
+      shell: bash
+      env:
+        DEPLOY_URL: ${{ inputs.deploy-url }}
+      run: bash "$GITHUB_ACTION_PATH/scripts/trigger.sh"
